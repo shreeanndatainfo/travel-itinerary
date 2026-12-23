@@ -87,6 +87,7 @@ export interface TemplateDay { id: string; title: string; description: string; a
 export interface PlanActivity { id: string; name: string; description: string; duration: string; type: 'Activity' | 'Attraction' }
 export interface PlanDay {
   id: string; number: number; title: string; description: string; selected: boolean
+  locationId?: string; location?: string
   activities: PlanActivity[]
   hotel: { id: string; name: string; category: string } | null
   transport: { id: string; name: string; type: string } | null
@@ -95,6 +96,7 @@ export interface PlanDay {
 export interface Plan {
   ref: string
   status: 'draft' | 'shared' | 'approved'
+  destinations?: { id: string; name: string; country: string }[]
   destinationId: string; destination: string; country: string
   templateId: string; template: string
   days: PlanDay[]

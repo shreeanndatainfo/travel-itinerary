@@ -311,3 +311,7 @@ button.pick svg{color:var(--brand2)}button.pick b,button.tpl-pick b{font-weight:
   .pd-facts,.pd-stay{grid-template-columns:repeat(3,1fr)!important}
 }
 .stepper button{text-align:left;line-height:1.25}
+.grip{cursor:grab;color:#94a3b8;display:grid;place-items:center;flex:none}.grip:active{cursor:grabbing}
+.day-opt{align-items:center}.day-opt .grow{min-width:0}
+.day-opt.over,.day-card.over{outline:2px dashed var(--brand2);outline-offset:2px}
+.acts li[draggable=true]{cursor:grab}
