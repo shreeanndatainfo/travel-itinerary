@@ -17,6 +17,9 @@ export interface MasterSpec {
 }
 export interface Master { id: string; name: string; spec: MasterSpec }
 
+export interface Addon { id: string; name: string; rate: number; unit: 'fixed' | 'per_person'; active: boolean }
+export interface AddonLine { addonId: string; name: string; rate: number; unit: Addon['unit']; qty: number }
+
 export interface Item {
   id: string
   time: string
@@ -24,6 +27,7 @@ export interface Item {
   place: string
   cost: number
   notes: string
+  addons?: AddonLine[]
   lat?: number
   lng?: number
 }
@@ -34,7 +38,7 @@ export interface Page {
   masterId: string
   overrides: Partial<MasterSpec>
 }
-export interface TripData { pages: Page[]; days: Day[] }
+export interface TripData { pages: Page[]; days: Day[]; travelers?: number }
 export interface Trip {
   id: string
   owner_id: string

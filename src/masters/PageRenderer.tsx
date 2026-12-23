@@ -2,7 +2,8 @@ import { useRef, useState } from 'react'
 import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import { useAgency } from '../auth/AgencyContext'
-import { uid, type Day, type Item, type Master, type MasterSpec, type Page, type Trip, type TripData } from '../lib/types'
+import { addonTotal, dayTotal, itemTotal, lineTotal } from '../lib/pricing'
+import { uid, type Addon, type Day, type Item, type Master, type MasterSpec, type Page, type Trip, type TripData } from '../lib/types'
 
 // default marker icons (bundlers break Leaflet's auto-detection)
 const icon = L.icon({
@@ -18,12 +19,13 @@ interface Props {
   master: Master
   canEdit: boolean
   onData: (d: TripData) => void
+  addons: Addon[]
 }
 
 /** Resolution order: page overrides -> master spec. */
 export const resolveSpec = (master: Master, page: Page): MasterSpec => ({ ...master.spec, ...page.overrides })
 
-export default function PageRenderer({ trip, page, master, canEdit, onData }: Props) {
+export default function PageRenderer({ trip, page, master, canEdit, onData, addons }: Props) {
   const spec = resolveSpec(master, page)
   const { agency } = useAgency()
   const data = trip.data
@@ -39,9 +41,9 @@ export default function PageRenderer({ trip, page, master, canEdit, onData }: Pr
       )}
       <div className="sheet-body">
         {spec.layout === 'cover' && <Cover trip={trip} />}
-        {spec.layout === 'planner' && <Planner days={data.days} canEdit={canEdit} setDays={setDays} trip={trip} />}
+        {spec.layout === 'planner' && <Planner days={data.days} canEdit={canEdit} setDays={setDays} trip={trip} addons={addons} travelers={data.travelers ?? 1} />}
         {spec.layout === 'map' && <MapPage days={data.days} />}
-        {spec.layout === 'budget' && <Budget days={data.days} budget={trip.budget} />}
+        {spec.layout === 'budget' && <Budget days={data.days} budget={trip.budget} travelers={data.travelers ?? 1} />}
       </div>
       {spec.showFooter && <footer className="sheet-foot"><span>{trip.destination} · {trip.start_date} → {trip.end_date}</span><span>{[agency.phone, agency.email, agency.website].filter(Boolean).join(' · ')}</span></footer>}
     </section>
@@ -62,7 +64,7 @@ function Cover({ trip }: { trip: Trip }) {
   )
 }
 
-function Planner({ days, canEdit, setDays, trip }: { days: Day[]; canEdit: boolean; setDays: (d: Day[]) => void; trip: Trip }) {
+function Planner({ days, canEdit, setDays, trip, addons, travelers }: { days: Day[]; canEdit: boolean; setDays: (d: Day[]) => void; trip: Trip; addons: Addon[]; travelers: number }) {
   const patchDay = (id: string, p: Partial<Day>) => setDays(days.map(d => (d.id === id ? { ...d, ...p } : d)))
   const patchItem = (day: Day, id: string, p: Partial<Item>) =>
     patchDay(day.id, { items: day.items.map(i => (i.id === id ? { ...i, ...p } : i)) })
@@ -98,7 +100,7 @@ function Planner({ days, canEdit, setDays, trip }: { days: Day[]; canEdit: boole
             ) : <h3>{day.label} <small>{day.date}</small></h3>}
           </div>
           {day.items.map(item => (
-            <ItemRow key={item.id} item={item} canEdit={canEdit}
+            <ItemRow key={item.id} item={item} canEdit={canEdit} addons={addons} travelers={travelers}
               onDragStart={() => { drag.current = { day: day.id, item: item.id } }}
               onDropOn={() => drop(day.id, item.id)}
               onChange={p => patchItem(day, item.id, p)}
@@ -118,7 +120,8 @@ function Planner({ days, canEdit, setDays, trip }: { days: Day[]; canEdit: boole
   )
 }
 
-function ItemRow({ item, canEdit, onChange, onRemove, onDragStart, onDropOn }: {
+function ItemRow({ item, canEdit, onChange, onRemove, onDragStart, onDropOn, addons, travelers }: {
+  addons: Addon[]; travelers: number;
   item: Item; canEdit: boolean; onDragStart: () => void; onDropOn: () => void; onChange: (p: Partial<Item>) => void; onRemove: () => void
 }) {
   const [busy, setBusy] = useState(false)
@@ -127,7 +130,8 @@ function ItemRow({ item, canEdit, onChange, onRemove, onDragStart, onDropOn }: {
     return (
       <div className="item ro">
         <b>{item.time}</b> <span>{item.title}</span>
-        {item.place && <em> @ {item.place}</em>} {item.cost > 0 && <span className="muted"> · {item.cost}</span>}
+        {item.place && <em> @ {item.place}</em>} {itemTotal(item, travelers) > 0 && <span className="muted"> · {itemTotal(item, travelers).toFixed(2)}</span>}
+        {(item.addons ?? []).length > 0 && <div className="muted">Add-ons: {(item.addons ?? []).map(a => a.name + (a.qty > 1 ? ' ×' + a.qty : '')).join(', ')}</div>}
         {item.notes && <div className="muted">{item.notes}</div>}
       </div>
     )
@@ -153,6 +157,23 @@ function ItemRow({ item, canEdit, onChange, onRemove, onDragStart, onDropOn }: {
       <input type="number" min={0} className="num" placeholder="Cost" value={item.cost || ''} onChange={e => onChange({ cost: +e.target.value })} />
       <input placeholder="Notes" value={item.notes} onChange={e => onChange({ notes: e.target.value })} />
       <button className="link danger" onClick={onRemove}>✕</button>
+      <div className="addons">
+        {(item.addons ?? []).map(l => (
+          <span className="chip" key={l.addonId}>
+            {l.name} <input type="number" min={1} className="qty" value={l.qty} onChange={e => onChange({ addons: (item.addons ?? []).map(x => x.addonId === l.addonId ? { ...x, qty: Math.max(1, +e.target.value || 1) } : x) })} />
+            = {lineTotal(l, travelers).toFixed(2)}
+            <button className="link danger" onClick={() => onChange({ addons: (item.addons ?? []).filter(x => x.addonId !== l.addonId) })}>✕</button>
+          </span>
+        ))}
+        <select value="" onChange={e => {
+          const a = addons.find(x => x.id === e.target.value); if (!a) return
+          onChange({ addons: [...(item.addons ?? []), { addonId: a.id, name: a.name, rate: a.rate, unit: a.unit, qty: 1 }] })
+        }}>
+          <option value="">+ Add-on…</option>
+          {addons.filter(a => a.active && !(item.addons ?? []).some(x => x.addonId === a.id)).map(a => <option key={a.id} value={a.id}>{a.name} ({a.rate}{a.unit === 'per_person' ? ' /person' : ''})</option>)}
+        </select>
+        <b className="total">Total {itemTotal(item, travelers).toFixed(2)}</b>
+      </div>
       {msg && <small className="muted">{msg}</small>}
     </div>
   )
@@ -191,15 +212,17 @@ function MapPage({ days }: { days: Day[] }) {
   )
 }
 
-function Budget({ days, budget }: { days: Day[]; budget: number }) {
-  const rows = days.map(d => ({ label: d.label, total: d.items.reduce((s, i) => s + (i.cost || 0), 0) }))
+function Budget({ days, budget, travelers }: { days: Day[]; budget: number; travelers: number }) {
+  const rows = days.map(d => ({ label: d.label, total: dayTotal(d, travelers) }))
   const spent = rows.reduce((s, r) => s + r.total, 0)
+  const extras = days.reduce((s, d) => s + d.items.reduce((t, i) => t + addonTotal(i, travelers), 0), 0)
   const pct = budget > 0 ? Math.min(100, (spent / budget) * 100) : 0
   return (
     <div>
       <table>
         <tbody>
           {rows.map(r => <tr key={r.label}><td>{r.label}</td><td className="r">{r.total.toFixed(2)}</td></tr>)}
+          <tr><td className="muted">of which add-ons ({travelers} traveler{travelers > 1 ? 's' : ''})</td><td className="r muted">{extras.toFixed(2)}</td></tr>
           <tr><th>Spent</th><th className="r">{spent.toFixed(2)}</th></tr>
           <tr><th>Budget</th><th className="r">{budget.toFixed(2)}</th></tr>
           <tr><th>Remaining</th><th className="r" style={{ color: budget - spent < 0 ? '#dc2626' : undefined }}>{(budget - spent).toFixed(2)}</th></tr>

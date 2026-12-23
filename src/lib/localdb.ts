@@ -2,7 +2,7 @@
 // Mirrors the roles/RLS rules in supabase/schema.sql. Data lives in localStorage on ONE
 // device, so it is for trying the app out; use real Supabase for a real team.
 type Row = Record<string, any>
-interface DB { users: Row[]; profiles: Row[]; masters: Row[]; trips: Row[]; agency: Row[] }
+interface DB { users: Row[]; profiles: Row[]; masters: Row[]; trips: Row[]; agency: Row[]; addons: Row[] }
 const defaultAgency = (): Row => ({ id: 1, name: 'My Travel Agency', tagline: '', address: '', phone: '', email: '', website: '', tax_id: '', logo: '' })
 type Result = { data: any; error: { message: string } | null }
 
@@ -20,8 +20,8 @@ const seedMasters = (): Row[] => [
 
 const load = (): DB => {
   const raw = localStorage.getItem(KEY)
-  if (raw) { const d = JSON.parse(raw); d.agency ??= [defaultAgency()]; return d }
-  const db: DB = { users: [], profiles: [], masters: seedMasters(), trips: [], agency: [defaultAgency()] }
+  if (raw) { const d = JSON.parse(raw); d.agency ??= [defaultAgency()]; d.addons ??= []; return d }
+  const db: DB = { users: [], profiles: [], masters: seedMasters(), trips: [], agency: [defaultAgency()], addons: [] }
   localStorage.setItem(KEY, JSON.stringify(db))
   return db
 }
@@ -67,6 +67,7 @@ class Builder {
       case 'masters': return isActive(db)
       case 'trips': return isActive(db) && (r.owner_id === u!.id || r.team_visible || isAdmin(db))
       case 'agency': return true
+      case 'addons': return isActive(db)
       default: return false
     }
   }
@@ -76,6 +77,7 @@ class Builder {
       case 'profiles': return !!u && (r.id === u.id || isAdmin(db))
       case 'masters': return isAdmin(db)
       case 'agency': return isAdmin(db)
+      case 'addons': return isAdmin(db)
       case 'trips': return isActive(db) && (r.owner_id === u!.id || isAdmin(db))
       default: return false
     }
@@ -90,7 +92,7 @@ class Builder {
     if (this.op === 'insert') {
       const r: Row = { id: uuid(), created_at: new Date().toISOString(), updated_at: new Date().toISOString(), ...this.payload }
       const u = me(db)
-      if (this.table === 'masters' && !isAdmin(db)) return deny()
+      if ((this.table === 'masters' || this.table === 'addons') && !isAdmin(db)) return deny()
       if (this.table === 'trips' && !(isActive(db) && r.owner_id === u?.id)) return deny()
       if (this.table === 'trips') { r.team_visible ??= false; r.budget ??= 0 }
       if (this.table === 'profiles' || this.table === 'agency') return deny()

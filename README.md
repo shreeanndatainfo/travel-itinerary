@@ -22,6 +22,9 @@ Limitation: the free, key-less setup cannot reset another user's password; remov
 - **Team member**: create and edit own trips, view trips others share with the team.
 - Enforced by Postgres row-level security in `schema.sql`, not just by the UI.
 
+## Add-ons master
+Admin -> Add-ons master: define extras with a fixed rate (Fixed per quantity, or Per person). In an itinerary, pick them on any activity; the activity total = base cost + add-ons, and the Budget page recalculates. Set the number of travelers in the trip header. Rates are saved on the activity when added; use **Refresh add-on rates** to re-price from the master.
+
 ## Master pages
 Layouts: cover, day planner, map, budget. Admins define masters (layout, accent, font, header/footer).
 Each trip page picks a master and can override accent/header/footer; "Reset to master" clears overrides.

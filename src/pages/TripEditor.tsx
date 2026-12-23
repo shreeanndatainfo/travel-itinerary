@@ -3,13 +3,14 @@ import { useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthContext'
 import PageRenderer, { resolveSpec } from '../masters/PageRenderer'
-import { uid, type Master, type Trip, type TripData } from '../lib/types'
+import { uid, type Addon, type Master, type Trip, type TripData } from '../lib/types'
 
 export default function TripEditor() {
   const { id } = useParams()
   const { profile } = useAuth()
   const [trip, setTrip] = useState<Trip | null>(null)
   const [masters, setMasters] = useState<Master[]>([])
+  const [addons, setAddons] = useState<Addon[]>([])
   const [current, setCurrent] = useState(0)
   const [status, setStatus] = useState('')
   const [err, setErr] = useState('')
@@ -17,10 +18,12 @@ export default function TripEditor() {
 
   useEffect(() => {
     (async () => {
-      const [t, m] = await Promise.all([
+      const [t, m, ad] = await Promise.all([
         supabase.from('trips').select('*').eq('id', id!).single(),
         supabase.from('masters').select('*').order('created_at'),
+        supabase.from('addons').select('*').order('created_at'),
       ])
+      setAddons((ad.data ?? []) as Addon[])
       if (t.error) setErr(t.error.message); else setTrip(t.data as Trip)
       setMasters((m.data ?? []) as Master[])
     })()
@@ -43,6 +46,10 @@ export default function TripEditor() {
     }, 700)
   }
   const setData = (data: TripData) => save({ ...trip, data })
+  const travelers = trip.data.travelers ?? 1
+  // re-price add-ons already in the itinerary from the current master rates
+  const refreshRates = () => setData({ ...trip.data, days: trip.data.days.map(d => ({ ...d, items: d.items.map(i => ({ ...i,
+    addons: (i.addons ?? []).map(l => { const m = addons.find(a => a.id === l.addonId); return m ? { ...l, name: m.name, rate: m.rate, unit: m.unit } : l }) })) })) })
   const pages = trip.data.pages
   const page = pages[Math.min(current, pages.length - 1)]
   const master = page && masters.find(m => m.id === page.masterId)
@@ -65,6 +72,8 @@ export default function TripEditor() {
             <input type="date" value={trip.start_date ?? ''} onChange={e => save({ ...trip, start_date: e.target.value || null })} />
             <input type="date" value={trip.end_date ?? ''} onChange={e => save({ ...trip, end_date: e.target.value || null })} />
             <input type="number" min={0} className="num" placeholder="Budget" value={trip.budget || ''} onChange={e => save({ ...trip, budget: +e.target.value })} />
+            <label>Travelers <input type="number" min={1} className="num" value={travelers} onChange={e => setData({ ...trip.data, travelers: Math.max(1, +e.target.value || 1) })} /></label>
+            <button className="link" onClick={refreshRates} title="Update add-ons already used here to the current master rates">↻ Refresh add-on rates</button>
             <label><input type="checkbox" checked={trip.team_visible} onChange={e => save({ ...trip, team_visible: e.target.checked })} /> Share with team</label>
           </div>
         ) : <h2>{trip.title} <small className="muted">(view only)</small></h2>}
@@ -91,7 +100,7 @@ export default function TripEditor() {
       )}
 
       {page && master
-        ? <PageRenderer trip={trip} page={page} master={master} canEdit={canEdit} onData={setData} />
+        ? <PageRenderer trip={trip} page={page} master={master} canEdit={canEdit} onData={setData} addons={addons} />
         : <p className="muted">{pages.length ? 'Master page not found.' : 'No pages yet.'}</p>}
     </div>
   )

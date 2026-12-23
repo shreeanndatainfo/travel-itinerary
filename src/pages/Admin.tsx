@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthContext'
 import AgencySettings from './AgencySettings'
+import AddonsAdmin from './AddonsAdmin'
 import { createMember } from '../lib/members'
 import type { Master, MasterSpec, Profile } from '../lib/types'
 
@@ -59,6 +60,9 @@ export default function Admin() {
       {err && <p className="error">{err}</p>}
       <h2>Travel agency details</h2>
       <AgencySettings />
+
+      <h2>Add-ons master (fixed rates)</h2>
+      <AddonsAdmin />
 
       <h2>Team members</h2>
       <form className="row card" onSubmit={addMember}>

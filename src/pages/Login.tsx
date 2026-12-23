@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useAuth } from '../auth/AuthContext'
+import { APP_NAME } from '../lib/app'
 import { Brand, useAgency } from '../auth/AgencyContext'
 
 export default function Login() {
@@ -22,7 +23,8 @@ export default function Login() {
   return (
     <div className="auth">
       <form onSubmit={submit} className="card">
-        <h1><Brand size={40} /></h1>
+        <h1>✈️ {APP_NAME}</h1>
+        <Brand size={36} />
         {agency.tagline && <p className="muted">{agency.tagline}</p>}
         <h2>{needsSetup ? 'Create the administrator account' : 'Sign in'}</h2>
         {needsSetup && <input placeholder="Full name" value={name} onChange={e => setName(e.target.value)} required />}

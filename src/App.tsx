@@ -6,6 +6,7 @@ import Dashboard from './pages/Dashboard'
 import TripEditor from './pages/TripEditor'
 import Admin from './pages/Admin'
 import { AgencyProvider, Brand } from './auth/AgencyContext'
+import { APP_NAME } from './lib/app'
 
 function Shell() {
   const { session, profile, loading, signOut } = useAuth()
@@ -25,7 +26,8 @@ function Shell() {
     <>
       {!configured && <div className="banner">Local demo mode: data is stored only in this browser. Add Supabase keys in .env for a shared team (see README).</div>}
       <nav className="nav">
-        <Link to="/"><Brand /></Link>
+        <Link to="/">✈️ {APP_NAME}</Link>
+        <Brand size={22} />
         {profile.role === 'admin' && <Link to="/admin">Admin</Link>}
         <span className="spacer" />
         <span className="muted">{profile.full_name || profile.email} · {profile.role === 'admin' ? 'Admin' : 'Team member'}</span>

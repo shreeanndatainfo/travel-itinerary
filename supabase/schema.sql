@@ -133,3 +133,18 @@ insert into public.agency (id) values (1);
 alter table public.agency enable row level security;
 create policy "anyone reads agency" on public.agency for select using (true);
 create policy "admin updates agency" on public.agency for update using (public.is_admin());
+
+-- add-ons master: fixed-rate extras (airport transfer, guide, insurance...) priced into itineraries
+create table public.addons (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  rate numeric not null default 0,
+  unit text not null default 'fixed' check (unit in ('fixed','per_person')),
+  active boolean not null default true,
+  created_at timestamptz not null default now()
+);
+alter table public.addons enable row level security;
+create policy "active read addons" on public.addons for select using (public.is_active());
+create policy "admin insert addons" on public.addons for insert with check (public.is_admin());
+create policy "admin update addons" on public.addons for update using (public.is_admin());
+create policy "admin delete addons" on public.addons for delete using (public.is_admin());
