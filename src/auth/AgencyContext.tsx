@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase'
 import type { Agency } from '../lib/types'
 import { APP_NAME } from '../lib/app'
 
-export const emptyAgency: Agency = { id: 1, name: 'Your Travel Agency', tagline: '', address: '', phone: '', email: '', website: '', tax_id: '', logo: '' }
+export const emptyAgency: Agency = { id: 1, name: 'Your Travel Agency', tagline: '', address: '', phone: '', email: '', website: '', tax_id: '', logo: '', reg_no: '', operator: '' }
 const Ctx = createContext<{ agency: Agency; reload: () => Promise<void> }>({ agency: emptyAgency, reload: async () => {} })
 export const useAgency = () => useContext(Ctx)
 

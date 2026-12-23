@@ -2,26 +2,35 @@
 // Mirrors the roles/RLS rules in supabase/schema.sql. Data lives in localStorage on ONE
 // device, so it is for trying the app out; use real Supabase for a real team.
 type Row = Record<string, any>
-interface DB { users: Row[]; profiles: Row[]; masters: Row[]; trips: Row[]; agency: Row[]; addons: Row[] }
-const defaultAgency = (): Row => ({ id: 1, name: 'My Travel Agency', tagline: '', address: '', phone: '', email: '', website: '', tax_id: '', logo: '' })
+interface DB { users: Row[]; profiles: Row[]; masters: Row[]; trips: Row[]; agency: Row[]; addons: Row[]; v?: number }
+const defaultAgency = (): Row => ({ id: 1, name: 'My Travel Agency', tagline: '', address: '', phone: '', email: '', website: '', tax_id: '', logo: '', reg_no: '', operator: '' })
 type Result = { data: any; error: { message: string } | null }
 
+type Table = 'users' | 'profiles' | 'masters' | 'trips' | 'agency' | 'addons'
 const KEY = 'tp_db', SKEY = 'tp_session'
 const uuid = () => crypto.randomUUID()
 const seedMasters = (): Row[] => [
-  ['Cover', 'cover', '#0ea5e9', 'Georgia, serif', true],
-  ['Day Planner', 'planner', '#16a34a', 'system-ui, sans-serif', true],
-  ['Map Focus', 'map', '#9333ea', 'system-ui, sans-serif', false],
-  ['Budget', 'budget', '#ea580c', 'system-ui, sans-serif', true],
-].map(([name, layout, accent, font, showFooter], i) => ({
+  ['Tour Summary', 'summary', '#1d4e89', 'system-ui, sans-serif', false, true],
+  ['Day-wise Itinerary', 'itinerary', '#1d4e89', 'system-ui, sans-serif', false, true],
+  ['Terms & Policies', 'terms', '#1d4e89', 'system-ui, sans-serif', false, true],
+  ['Cover', 'cover', '#0ea5e9', 'Georgia, serif', true, true],
+  ['Day Planner', 'planner', '#16a34a', 'system-ui, sans-serif', true, true],
+  ['Map Focus', 'map', '#9333ea', 'system-ui, sans-serif', true, false],
+  ['Budget', 'budget', '#ea580c', 'system-ui, sans-serif', true, true],
+].map(([name, layout, accent, font, showHeader, showFooter], i) => ({
   id: uuid(), name, created_by: null, created_at: new Date(Date.now() + i).toISOString(),
-  spec: { layout, accent, font, showHeader: true, showFooter },
+  spec: { layout, accent, font, showHeader, showFooter },
 }))
 
 const load = (): DB => {
   const raw = localStorage.getItem(KEY)
-  if (raw) { const d = JSON.parse(raw); d.agency ??= [defaultAgency()]; d.addons ??= []; return d }
-  const db: DB = { users: [], profiles: [], masters: seedMasters(), trips: [], agency: [defaultAgency()], addons: [] }
+  if (raw) { const d = JSON.parse(raw); d.agency ??= [defaultAgency()]; d.addons ??= []; d.agency[0] = { ...defaultAgency(), ...d.agency[0] }
+    if ((d.v ?? 0) < 2) { // add the proposal-style masters to older local data
+      for (const m of seedMasters()) if (['summary', 'itinerary', 'terms'].includes(m.spec.layout) && !d.masters.some((x: Row) => x.spec.layout === m.spec.layout)) d.masters.push(m)
+      d.v = 2; localStorage.setItem(KEY, JSON.stringify(d))
+    }
+    return d }
+  const db: DB = { users: [], profiles: [], masters: seedMasters(), trips: [], agency: [defaultAgency()], addons: [], v: 2 }
   localStorage.setItem(KEY, JSON.stringify(db))
   return db
 }
@@ -49,8 +58,8 @@ class Builder {
   private sort: [string, boolean] | null = null
   private one = false
   private returning = false
-  private table: keyof DB
-  constructor(table: keyof DB) { this.table = table }
+  private table: Table
+  constructor(table: Table) { this.table = table }
   select() { if (this.op !== 'select') this.returning = true; return this }
   insert(row: Row) { this.op = 'insert'; this.payload = row; return this }
   update(p: Row) { this.op = 'update'; this.payload = p; return this }
@@ -132,7 +141,7 @@ class Builder {
 }
 
 export const localClient = {
-  from: (t: string) => new Builder(t as keyof DB),
+  from: (t: string) => new Builder(t as Table),
   auth: {
     getSession: async () => ({ data: { session: getSession() } }),
     onAuthStateChange: (cb: (e: string, s: any) => void) => {

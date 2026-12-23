@@ -2,6 +2,8 @@ import { useRef, useState } from 'react'
 import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet'
 import L from 'leaflet'
 import { useAgency } from '../auth/AgencyContext'
+import { ItineraryPage, SummaryPage, TermsPage } from './Proposal'
+import { cleanTitle, fmtDate } from '../lib/proposal'
 import { addonTotal, dayTotal, itemTotal, lineTotal } from '../lib/pricing'
 import { uid, type Addon, type Day, type Item, type Master, type MasterSpec, type Page, type Trip, type TripData } from '../lib/types'
 
@@ -42,10 +44,13 @@ export default function PageRenderer({ trip, page, master, canEdit, onData, addo
       <div className="sheet-body">
         {spec.layout === 'cover' && <Cover trip={trip} />}
         {spec.layout === 'planner' && <Planner days={data.days} canEdit={canEdit} setDays={setDays} trip={trip} addons={addons} travelers={data.travelers ?? 1} />}
+        {spec.layout === 'summary' && <SummaryPage trip={trip} canEdit={canEdit} onData={onData} travelers={data.travelers ?? 1} />}
+        {spec.layout === 'itinerary' && <ItineraryPage trip={trip} canEdit={canEdit} onData={onData} travelers={data.travelers ?? 1} />}
+        {spec.layout === 'terms' && <TermsPage trip={trip} canEdit={canEdit} onData={onData} travelers={data.travelers ?? 1} />}
         {spec.layout === 'map' && <MapPage days={data.days} />}
         {spec.layout === 'budget' && <Budget days={data.days} budget={trip.budget} travelers={data.travelers ?? 1} />}
       </div>
-      {spec.showFooter && <footer className="sheet-foot"><span>{trip.destination} · {trip.start_date} → {trip.end_date}</span><span>{[agency.phone, agency.email, agency.website].filter(Boolean).join(' · ')}</span></footer>}
+      {spec.showFooter && <footer className="sheet-foot"><span>{[trip.destination, trip.start_date && trip.end_date && `${fmtDate(trip.start_date)} to ${fmtDate(trip.end_date)}`].filter(Boolean).join(' · ')}</span><span>{[agency.phone, agency.email, agency.website].filter(Boolean).join(' · ')}</span></footer>}
     </section>
   )
 }
@@ -84,7 +89,7 @@ function Planner({ days, canEdit, setDays, trip, addons, travelers }: { days: Da
     }))
   }
   const addDay = () =>
-    setDays([...days, { id: uid(), date: nextDate(days, trip.start_date), label: `Day ${days.length + 1}`, items: [] }])
+    setDays([...days, { id: uid(), date: nextDate(days, trip.start_date), label: '', items: [] }])
 
   return (
     <div>
@@ -93,11 +98,11 @@ function Planner({ days, canEdit, setDays, trip, addons, travelers }: { days: Da
           <div className="day-head">
             {canEdit ? (
               <>
-                <input value={day.label} onChange={e => patchDay(day.id, { label: e.target.value })} />
+                <input placeholder="Day title" value={cleanTitle(day.label)} onChange={e => patchDay(day.id, { label: e.target.value })} />
                 <input type="date" value={day.date} onChange={e => patchDay(day.id, { date: e.target.value })} />
                 <button className="link danger" onClick={() => setDays(days.filter(d => d.id !== day.id))}>Remove day</button>
               </>
-            ) : <h3>{day.label} <small>{day.date}</small></h3>}
+            ) : <h3>{cleanTitle(day.label) || 'Day'} <small>{day.date}</small></h3>}
           </div>
           {day.items.map(item => (
             <ItemRow key={item.id} item={item} canEdit={canEdit} addons={addons} travelers={travelers}
@@ -194,7 +199,7 @@ function Fit({ pts }: { pts: [number, number][] }) {
 }
 
 function MapPage({ days }: { days: Day[] }) {
-  const items = days.flatMap(d => d.items.filter(i => i.lat != null && i.lng != null).map(i => ({ ...i, day: d.label })))
+  const items = days.flatMap(d => d.items.filter(i => i.lat != null && i.lng != null).map(i => ({ ...i, day: cleanTitle(d.label) || d.date })))
   const pts = items.map(i => [i.lat!, i.lng!] as [number, number])
   return (
     <div>
@@ -213,7 +218,7 @@ function MapPage({ days }: { days: Day[] }) {
 }
 
 function Budget({ days, budget, travelers }: { days: Day[]; budget: number; travelers: number }) {
-  const rows = days.map(d => ({ label: d.label, total: dayTotal(d, travelers) }))
+  const rows = days.map((d, n) => ({ label: `Day ${n + 1}${cleanTitle(d.label) ? ' · ' + cleanTitle(d.label) : ''}`, total: dayTotal(d, travelers) }))
   const spent = rows.reduce((s, r) => s + r.total, 0)
   const extras = days.reduce((s, d) => s + d.items.reduce((t, i) => t + addonTotal(i, travelers), 0), 0)
   const pct = budget > 0 ? Math.min(100, (spent / budget) * 100) : 0
@@ -221,7 +226,7 @@ function Budget({ days, budget, travelers }: { days: Day[]; budget: number; trav
     <div>
       <table>
         <tbody>
-          {rows.map(r => <tr key={r.label}><td>{r.label}</td><td className="r">{r.total.toFixed(2)}</td></tr>)}
+          {rows.map(r => <tr key={r.label + r.total}><td>{r.label}</td><td className="r">{r.total.toFixed(2)}</td></tr>)}
           <tr><td className="muted">of which add-ons ({travelers} traveler{travelers > 1 ? 's' : ''})</td><td className="r muted">{extras.toFixed(2)}</td></tr>
           <tr><th>Spent</th><th className="r">{spent.toFixed(2)}</th></tr>
           <tr><th>Budget</th><th className="r">{budget.toFixed(2)}</th></tr>

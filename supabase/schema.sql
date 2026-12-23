@@ -116,6 +116,9 @@ create policy "delete own or admin" on public.trips for delete
 
 -- starter master pages
 insert into public.masters (name, spec) values
+ ('Tour Summary',       '{"layout":"summary","accent":"#1d4e89","font":"system-ui, sans-serif","showHeader":false,"showFooter":true}'),
+ ('Day-wise Itinerary', '{"layout":"itinerary","accent":"#1d4e89","font":"system-ui, sans-serif","showHeader":false,"showFooter":true}'),
+ ('Terms & Policies',   '{"layout":"terms","accent":"#1d4e89","font":"system-ui, sans-serif","showHeader":false,"showFooter":true}'),
  ('Cover',        '{"layout":"cover","accent":"#0ea5e9","font":"Georgia, serif","showHeader":true,"showFooter":true}'),
  ('Day Planner',  '{"layout":"planner","accent":"#16a34a","font":"system-ui, sans-serif","showHeader":true,"showFooter":true}'),
  ('Map Focus',    '{"layout":"map","accent":"#9333ea","font":"system-ui, sans-serif","showHeader":true,"showFooter":false}'),
@@ -127,7 +130,8 @@ create table public.agency (
   name text not null default 'My Travel Agency',
   tagline text default '', address text default '', phone text default '',
   email text default '', website text default '', tax_id text default '',
-  logo text default ''   -- small PNG data URL
+  logo text default '',   -- small PNG data URL
+  reg_no text default '', operator text default ''
 );
 insert into public.agency (id) values (1);
 alter table public.agency enable row level security;

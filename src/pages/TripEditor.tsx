@@ -15,6 +15,15 @@ export default function TripEditor() {
   const [status, setStatus] = useState('')
   const [err, setErr] = useState('')
   const timer = useRef<number | undefined>(undefined)
+  const [printAll, setPrintAll] = useState(false)
+  // print the client-facing pages one after another, then return to the editor
+  useEffect(() => {
+    if (!printAll) return
+    const done = () => setPrintAll(false)
+    window.addEventListener('afterprint', done)
+    const t = window.setTimeout(() => window.print(), 150)
+    return () => { window.removeEventListener('afterprint', done); window.clearTimeout(t) }
+  }, [printAll])
 
   useEffect(() => {
     (async () => {
@@ -31,6 +40,17 @@ export default function TripEditor() {
 
   if (err) return <p className="error">{err}</p>
   if (!trip) return <p>Loading…</p>
+  if (printAll) {
+    const CLIENT = ['cover', 'summary', 'itinerary', 'terms']
+    return (
+      <div className="proposal">
+        {trip.data.pages.map(p => {
+          const m = masters.find(x => x.id === p.masterId)
+          return m && CLIENT.includes(m.spec.layout) ? <PageRenderer key={p.id} trip={trip} page={p} master={m} canEdit={false} onData={() => {}} addons={addons} /> : null
+        })}
+      </div>
+    )
+  }
   const canEdit = trip.owner_id === profile!.id || profile!.role === 'admin'
 
   // debounced autosave
@@ -78,7 +98,8 @@ export default function TripEditor() {
           </div>
         ) : <h2>{trip.title} <small className="muted">(view only)</small></h2>}
         <span className="muted">{status}</span>
-        <button className="link" onClick={() => window.print()}>🖨 Print / PDF</button>
+        <button className="link" onClick={() => setPrintAll(true)} title="Cover, summary, itinerary and terms only; cost pages are left out">🖨 Client proposal (PDF)</button>
+        <button className="link" onClick={() => window.print()}>🖨 This page</button>
       </div>
 
       <div className="tabs">

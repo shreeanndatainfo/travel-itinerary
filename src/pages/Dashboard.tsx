@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthContext'
 import type { Master, Trip } from '../lib/types'
-import { uid } from '../lib/types'
+import { defaultTerms, makePages, PAGE_SET, sampleKashmir } from '../lib/templates'
 
 export default function Dashboard() {
   const { profile } = useAuth()
@@ -23,11 +23,15 @@ export default function Dashboard() {
     e.preventDefault()
     const { data: ms } = await supabase.from('masters').select('*').order('created_at')
     const masters = (ms ?? []) as Master[]
-    const by = (l: string) => masters.find(m => m.spec.layout === l)
-    const pages = [['cover', 'Cover'], ['planner', 'Itinerary'], ['map', 'Map'], ['budget', 'Budget']]
-      .flatMap(([l, t]) => by(l) ? [{ id: uid(), title: t, masterId: by(l)!.id, overrides: {} }] : [])
     const { data, error } = await supabase.from('trips')
-      .insert({ owner_id: profile!.id, title, destination: dest, data: { pages, days: [] } }).select().single()
+      .insert({ owner_id: profile!.id, title, destination: dest, data: { pages: makePages(masters, PAGE_SET), days: [], hotels: [], ...defaultTerms() } })
+      .select().single()
+    if (error) setErr(error.message); else nav(`/trip/${(data as Trip).id}`)
+  }
+
+  const createSample = async () => {
+    const { data: ms } = await supabase.from('masters').select('*').order('created_at')
+    const { data, error } = await supabase.from('trips').insert({ owner_id: profile!.id, ...sampleKashmir((ms ?? []) as Master[]) }).select().single()
     if (error) setErr(error.message); else nav(`/trip/${(data as Trip).id}`)
   }
 
@@ -43,6 +47,7 @@ export default function Dashboard() {
         <input placeholder="New trip title" value={title} onChange={e => setTitle(e.target.value)} required />
         <input placeholder="Destination" value={dest} onChange={e => setDest(e.target.value)} />
         <button>Create trip</button>
+        <button type="button" className="link" onClick={createSample}>or start from a sample (Kashmir 6N/7D)</button>
       </form>
       {err && <p className="error">{err}</p>}
       <div className="grid">

@@ -98,7 +98,8 @@ export default function Admin() {
             <input value={m.name} onChange={e => patchMaster(m, { name: e.target.value })} />
             <label>Layout <select value={m.spec.layout} onChange={e => spec(m, { layout: e.target.value as MasterSpec['layout'] })}>
               <option value="cover">Cover</option><option value="planner">Day planner</option>
-              <option value="map">Map</option><option value="budget">Budget</option></select></label>
+              <option value="map">Map</option><option value="budget">Budget</option>
+              <option value="summary">Tour summary</option><option value="itinerary">Day-wise itinerary</option><option value="terms">Terms &amp; policies</option></select></label>
             <label>Accent <input type="color" value={m.spec.accent} onChange={e => spec(m, { accent: e.target.value })} /></label>
             <label>Font <select value={m.spec.font} onChange={e => spec(m, { font: e.target.value })}>
               <option value="system-ui, sans-serif">Sans</option><option value="Georgia, serif">Serif</option>

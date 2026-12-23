@@ -53,6 +53,7 @@ export default function AgencySettings() {
         <textarea rows={3} value={f.address} onChange={e => set({ address: e.target.value })} />
       </label>
       <div className="row">
+        {field('reg_no', 'Registration line (shown under name)', 'Govt. Tourism Regn. No. ...')}{field('operator', 'Tour operator / contact person')}
         {field('phone', 'Phone')}{field('email', 'Email')}{field('website', 'Website')}{field('tax_id', 'GST / Tax / License no.')}
       </div>
       <div className="row"><button onClick={save}>Save agency details</button><span className="muted">{msg}</span></div>

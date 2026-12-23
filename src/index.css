@@ -37,3 +37,19 @@ textarea{font:inherit;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px
 .addons{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:2px 0 8px 24px;font-size:.9rem}
 .chip{background:#f1f5f9;border:1px solid #cbd5e1;border-radius:999px;padding:2px 8px;display:inline-flex;gap:4px;align-items:center}
 .qty{width:48px;padding:2px 4px}.total{margin-left:auto;color:var(--accent)}
+.doc{max-width:760px;margin:0 auto}
+.agency-head{text-align:center;color:var(--accent);border-bottom:2px solid var(--accent);padding-bottom:10px;margin-bottom:14px}
+.agency-head h1{margin:4px 0;font-size:2rem}.agency-head div{font-size:.9rem}
+.doc-title{text-align:center;color:var(--accent);margin:10px 0}
+.band{background:color-mix(in srgb,var(--accent) 14%,white);color:var(--accent);padding:4px 8px;margin:18px 0 8px;font-size:1.05rem}
+.kv,.grid-table{border:1px solid #333}.kv td{border:1px solid #333;width:70%}.kv td:first-child{width:30%}
+.grid-table td,.grid-table th{border:1px solid #333}.grid-table thead th{background:color-mix(in srgb,var(--accent) 14%,white)}
+.doc ul{margin:6px 0 6px 18px;padding-left:12px}.day-doc{margin-bottom:6px}
+.closing{text-align:center;color:var(--accent);margin-top:20px}
+.wide{width:100%}.grow{flex:1;min-width:140px}.cur{width:52px}.band-edit{margin-top:14px}
+.inline-edit{font-weight:400;font-size:.85rem}
+.proposal .sheet{border:none;min-height:0;border-top:none}
+.proposal .sheet-body{padding:6px 0 0}
+@media print{.banner{display:none!important}.day-doc,.band{break-inside:avoid}.band{break-after:avoid}}
+/* client proposal flows like one document: only the last page keeps its footer */
+.proposal .sheet-foot{display:none}.proposal .sheet:last-child .sheet-foot{display:flex}
