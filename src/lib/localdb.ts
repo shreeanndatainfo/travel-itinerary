@@ -2,11 +2,11 @@
 // Mirrors the roles/RLS rules in supabase/schema.sql. Data lives in localStorage on ONE
 // device, so it is for trying the app out; use real Supabase for a real team.
 type Row = Record<string, any>
-interface DB { users: Row[]; profiles: Row[]; masters: Row[]; trips: Row[]; agency: Row[]; addons: Row[]; v?: number }
+interface DB { users: Row[]; profiles: Row[]; masters: Row[]; trips: Row[]; agency: Row[]; addons: Row[]; catalog: Row[]; v?: number }
 const defaultAgency = (): Row => ({ id: 1, name: 'My Travel Agency', tagline: '', address: '', phone: '', email: '', website: '', tax_id: '', logo: '', reg_no: '', operator: '' })
 type Result = { data: any; error: { message: string } | null }
 
-type Table = 'users' | 'profiles' | 'masters' | 'trips' | 'agency' | 'addons'
+type Table = 'users' | 'profiles' | 'masters' | 'trips' | 'agency' | 'addons' | 'catalog'
 const KEY = 'tp_db', SKEY = 'tp_session'
 const uuid = () => crypto.randomUUID()
 const seedMasters = (): Row[] => [
@@ -24,13 +24,13 @@ const seedMasters = (): Row[] => [
 
 const load = (): DB => {
   const raw = localStorage.getItem(KEY)
-  if (raw) { const d = JSON.parse(raw); d.agency ??= [defaultAgency()]; d.addons ??= []; d.agency[0] = { ...defaultAgency(), ...d.agency[0] }
+  if (raw) { const d = JSON.parse(raw); d.agency ??= [defaultAgency()]; d.addons ??= []; d.catalog ??= []; d.agency[0] = { ...defaultAgency(), ...d.agency[0] }
     if ((d.v ?? 0) < 2) { // add the proposal-style masters to older local data
       for (const m of seedMasters()) if (['summary', 'itinerary', 'terms'].includes(m.spec.layout) && !d.masters.some((x: Row) => x.spec.layout === m.spec.layout)) d.masters.push(m)
       d.v = 2; localStorage.setItem(KEY, JSON.stringify(d))
     }
     return d }
-  const db: DB = { users: [], profiles: [], masters: seedMasters(), trips: [], agency: [defaultAgency()], addons: [], v: 2 }
+  const db: DB = { users: [], profiles: [], masters: seedMasters(), trips: [], agency: [defaultAgency()], addons: [], catalog: [], v: 2 }
   localStorage.setItem(KEY, JSON.stringify(db))
   return db
 }
@@ -77,6 +77,7 @@ class Builder {
       case 'trips': return isActive(db) && (r.owner_id === u!.id || r.team_visible || isAdmin(db))
       case 'agency': return true
       case 'addons': return isActive(db)
+      case 'catalog': return isActive(db) && (isAdmin(db) || r.active)
       default: return false
     }
   }
@@ -86,7 +87,7 @@ class Builder {
       case 'profiles': return !!u && (r.id === u.id || isAdmin(db))
       case 'masters': return isAdmin(db)
       case 'agency': return isAdmin(db)
-      case 'addons': return isAdmin(db)
+      case 'addons': case 'catalog': return isAdmin(db)
       case 'trips': return isActive(db) && (r.owner_id === u!.id || isAdmin(db))
       default: return false
     }
@@ -99,13 +100,16 @@ class Builder {
     let out: Row[] = []
 
     if (this.op === 'insert') {
-      const r: Row = { id: uuid(), created_at: new Date().toISOString(), updated_at: new Date().toISOString(), ...this.payload }
+      const list = Array.isArray(this.payload) ? this.payload : [this.payload]
       const u = me(db)
-      if ((this.table === 'masters' || this.table === 'addons') && !isAdmin(db)) return deny()
-      if (this.table === 'trips' && !(isActive(db) && r.owner_id === u?.id)) return deny()
-      if (this.table === 'trips') { r.team_visible ??= false; r.budget ??= 0 }
+      if ((this.table === 'masters' || this.table === 'addons' || this.table === 'catalog') && !isAdmin(db)) return deny()
       if (this.table === 'profiles' || this.table === 'agency') return deny()
-      rows.push(r); out = [r]
+      for (const p of list) {
+        const r: Row = { id: uuid(), created_at: new Date().toISOString(), updated_at: new Date().toISOString(), ...p }
+        if (this.table === 'trips' && !(isActive(db) && r.owner_id === u?.id)) return deny()
+        if (this.table === 'trips') { r.team_visible ??= false; r.budget ??= 0 }
+        rows.push(r); out.push(r)
+      }
     } else if (this.op === 'update') {
       for (const r of rows.filter(x => match(x) && this.canWrite(db, x))) {
         if (this.table === 'profiles' && ('role' in this.payload || 'active' in this.payload) &&

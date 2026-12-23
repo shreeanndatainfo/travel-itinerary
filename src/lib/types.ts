@@ -54,6 +54,7 @@ export interface TripData {
   payment?: PaymentStep[]; paymentNotes?: string[]
   cancellation?: CancelRule[]; cancellationNotes?: string[]
   notesTitle?: string; notes?: string[]; closing?: string
+  plan?: Plan
 }
 export interface Trip {
   id: string
@@ -65,6 +66,8 @@ export interface Trip {
   budget: number
   team_visible: boolean
   data: TripData
+  created_at?: string
+  updated_at?: string
 }
 
 export const uid = () => crypto.randomUUID()
@@ -73,4 +76,27 @@ export interface Agency {
   id: number; name: string; tagline: string; address: string; phone: string
   email: string; website: string; tax_id: string; logo: string
   reg_no: string; operator: string
+}
+
+// ---- master data catalog (guided package builder) ----
+export type CatKind = 'destination' | 'template' | 'activity' | 'attraction' | 'hotel' | 'transport' | 'meal'
+export interface CatRow { id: string; kind: CatKind; name: string; active: boolean; data: Record<string, any>; created_at: string }
+export interface TemplateDay { id: string; title: string; description: string; activityIds: string[]; hotelId: string; transportId: string; mealIds: string[] }
+
+// ---- guided package (snapshot, so later master-data edits never change a saved itinerary) ----
+export interface PlanActivity { id: string; name: string; description: string; duration: string; type: 'Activity' | 'Attraction' }
+export interface PlanDay {
+  id: string; number: number; title: string; description: string; selected: boolean
+  activities: PlanActivity[]
+  hotel: { id: string; name: string; category: string } | null
+  transport: { id: string; name: string; type: string } | null
+  meals: { id: string; name: string; type: string }[]
+}
+export interface Plan {
+  ref: string
+  status: 'draft' | 'shared' | 'approved'
+  destinationId: string; destination: string; country: string
+  templateId: string; template: string
+  days: PlanDay[]
+  notes?: string
 }

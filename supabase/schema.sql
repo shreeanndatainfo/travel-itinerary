@@ -27,6 +27,7 @@ create table public.trips (
   budget numeric default 0,
   team_visible boolean not null default false,  -- visible to all team members
   data jsonb not null default '{"pages":[],"days":[]}'::jsonb,
+  created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
@@ -152,3 +153,21 @@ create policy "active read addons" on public.addons for select using (public.is_
 create policy "admin insert addons" on public.addons for insert with check (public.is_admin());
 create policy "admin update addons" on public.addons for update using (public.is_admin());
 create policy "admin delete addons" on public.addons for delete using (public.is_admin());
+
+-- master data catalog for the guided package builder:
+-- destinations, itinerary templates, activities, attractions, hotels, transport, meals.
+-- Non-admins only ever see rows with active = true (business rule BR-01).
+create table public.catalog (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null check (kind in ('destination','template','activity','attraction','hotel','transport','meal')),
+  name text not null,
+  active boolean not null default true,
+  data jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+create index catalog_kind_idx on public.catalog (kind);
+alter table public.catalog enable row level security;
+create policy "read catalog" on public.catalog for select using (public.is_active() and (active or public.is_admin()));
+create policy "admin insert catalog" on public.catalog for insert with check (public.is_admin());
+create policy "admin update catalog" on public.catalog for update using (public.is_admin());
+create policy "admin delete catalog" on public.catalog for delete using (public.is_admin());

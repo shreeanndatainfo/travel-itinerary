@@ -5,15 +5,17 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthContext'
 import AgencySettings from './AgencySettings'
 import AddonsAdmin from './AddonsAdmin'
+import CatalogAdmin, { TemplatesAdmin } from './CatalogAdmin'
+import { KINDS } from '../lib/catalog'
 import { createMember } from '../lib/members'
-import type { Master, MasterSpec, Profile } from '../lib/types'
+import type { CatKind, Master, MasterSpec, Profile } from '../lib/types'
 
 const initials = (s: string) => s.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(x => x[0]).join('').toUpperCase() || '?'
 const HEAD: Record<string, [string, string]> = {
   agency: ['Agency profile', 'Your name, logo and contact details appear on every proposal.'],
   team: ['Team members', 'Add people, set their role and switch access on or off.'],
   addons: ['Add-ons & rates', 'Fixed-rate extras that your team can add to any activity. Totals update automatically.'],
-  masters: ['Master pages', 'Reusable page layouts. Change a master and every page using it follows.'],
+  masters: ['Page layouts', 'Reusable page layouts for proposals. Change one and every page using it follows.'],
 }
 
 export default function Admin() {
@@ -65,7 +67,8 @@ export default function Admin() {
     if (confirm(`Remove ${u.email} and all their trips?`)) { await supabase.from('profiles').delete().eq('id', u.id); load() }
   }
   const spec = (m: Master, p: Partial<MasterSpec>) => patchMaster(m, { spec: { ...m.spec, ...p } })
-  const [title, sub] = HEAD[tab] ?? HEAD.agency
+  const kind = tab in KINDS ? (tab as CatKind) : null
+  const [title, sub] = kind ? [KINDS[kind].plural, KINDS[kind].hint] : HEAD[tab] ?? HEAD.agency
 
   return (
     <div>
@@ -75,6 +78,8 @@ export default function Admin() {
 
       {tab === 'agency' && <AgencySettings />}
       {tab === 'addons' && <AddonsAdmin />}
+      {kind === 'template' && <TemplatesAdmin />}
+      {kind && kind !== 'template' && <CatalogAdmin key={kind} kind={kind} />}
 
       {tab === 'team' && <>
         <form className="card" onSubmit={addMember} style={{ marginBottom: 20 }}>
