@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ImagePlus, Save } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useAgency } from '../auth/AgencyContext'
 import type { Agency } from '../lib/types'
@@ -39,24 +40,23 @@ export default function AgencySettings() {
   )
 
   return (
-    <div className="card">
-      <div className="row">
+    <div className="card" style={{ display: 'grid', gap: 20, maxWidth: 860 }}>
+      <div className="row" style={{ gap: 18 }}>
         {f.logo ? <img src={f.logo} alt="logo" className="logo-prev" /> : <div className="logo-prev empty">No logo</div>}
-        <div>
-          <input type="file" accept="image/*" onChange={e => pick(e.target.files?.[0])} />
+        <div style={{ display: 'grid', gap: 6 }}>
+          <label className="secondary" style={{ cursor: 'pointer', display: 'inline-flex', gap: 7, alignItems: 'center', border: '1px solid #cbd5e1', borderRadius: 8, padding: '8px 14px', fontWeight: 600, color: 'var(--ink)', background: '#fff' }}>
+            <ImagePlus size={16} />Upload logo<input type="file" accept="image/*" hidden onChange={e => pick(e.target.files?.[0])} />
+          </label>
           {f.logo && <button className="link danger" onClick={() => set({ logo: '' })}>Remove logo</button>}
         </div>
       </div>
-      {field('name', 'Agency name')}
-      {field('tagline', 'Tagline', 'Your journey, our passion')}
-      <label className="field">Address
-        <textarea rows={3} value={f.address} onChange={e => set({ address: e.target.value })} />
-      </label>
-      <div className="row">
-        {field('reg_no', 'Registration line (shown under name)', 'Govt. Tourism Regn. No. ...')}{field('operator', 'Tour operator / contact person')}
-        {field('phone', 'Phone')}{field('email', 'Email')}{field('website', 'Website')}{field('tax_id', 'GST / Tax / License no.')}
+      <div className="form-grid">{field('name', 'Agency name')}{field('tagline', 'Tagline', 'Your journey, our passion')}</div>
+      <div className="form-grid">
+        {field('reg_no', 'Registration line', 'Govt. Tourism Regn. No. …')}{field('operator', 'Tour operator / contact person')}
+        {field('phone', 'Phone')}{field('email', 'Email')}{field('website', 'Website')}{field('tax_id', 'GST / tax / license no.')}
       </div>
-      <div className="row"><button onClick={save}>Save agency details</button><span className="muted">{msg}</span></div>
+      <label className="field">Address<textarea rows={3} value={f.address} onChange={e => set({ address: e.target.value })} /></label>
+      <div className="row"><button onClick={save}><Save size={16} />Save agency details</button><span className={msg === 'Saved' ? 'ok' : 'error'}>{msg}</span></div>
     </div>
   )
 }

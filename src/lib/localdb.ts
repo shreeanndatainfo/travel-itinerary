@@ -10,13 +10,13 @@ type Table = 'users' | 'profiles' | 'masters' | 'trips' | 'agency' | 'addons'
 const KEY = 'tp_db', SKEY = 'tp_session'
 const uuid = () => crypto.randomUUID()
 const seedMasters = (): Row[] => [
-  ['Tour Summary', 'summary', '#1d4e89', 'system-ui, sans-serif', false, true],
-  ['Day-wise Itinerary', 'itinerary', '#1d4e89', 'system-ui, sans-serif', false, true],
-  ['Terms & Policies', 'terms', '#1d4e89', 'system-ui, sans-serif', false, true],
+  ['Tour Summary', 'summary', '#1d4e89', 'Inter, system-ui, sans-serif', false, true],
+  ['Day-wise Itinerary', 'itinerary', '#1d4e89', 'Inter, system-ui, sans-serif', false, true],
+  ['Terms & Policies', 'terms', '#1d4e89', 'Inter, system-ui, sans-serif', false, true],
   ['Cover', 'cover', '#0ea5e9', 'Georgia, serif', true, true],
-  ['Day Planner', 'planner', '#16a34a', 'system-ui, sans-serif', true, true],
-  ['Map Focus', 'map', '#9333ea', 'system-ui, sans-serif', true, false],
-  ['Budget', 'budget', '#ea580c', 'system-ui, sans-serif', true, true],
+  ['Day Planner', 'planner', '#16a34a', 'Inter, system-ui, sans-serif', true, true],
+  ['Map Focus', 'map', '#9333ea', 'Inter, system-ui, sans-serif', true, false],
+  ['Budget', 'budget', '#ea580c', 'Inter, system-ui, sans-serif', true, true],
 ].map(([name, layout, accent, font, showHeader, showFooter], i) => ({
   id: uuid(), name, created_by: null, created_at: new Date(Date.now() + i).toISOString(),
   spec: { layout, accent, font, showHeader, showFooter },

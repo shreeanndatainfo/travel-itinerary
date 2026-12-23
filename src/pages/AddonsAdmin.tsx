@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Plus, Trash2 } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import type { Addon } from '../lib/types'
 
@@ -29,23 +30,21 @@ export default function AddonsAdmin() {
   return (
     <div>
       {err && <p className="error">{err}</p>}
-      <table>
-        <thead><tr><th>Add-on</th><th>Rate</th><th>Charged</th><th>Active</th><th /></tr></thead>
-        <tbody>
-          {rows.map(a => (
-            <tr key={a.id}>
-              <td><input value={a.name} onChange={e => patch(a, { name: e.target.value })} /></td>
-              <td><input type="number" min={0} step="0.01" className="num" value={a.rate} onChange={e => patch(a, { rate: +e.target.value })} /></td>
-              <td><select value={a.unit} onChange={e => patch(a, { unit: e.target.value as Addon['unit'] })}>
-                <option value="fixed">Fixed (per quantity)</option><option value="per_person">Per person</option></select></td>
-              <td><input type="checkbox" checked={a.active} onChange={e => patch(a, { active: e.target.checked })} /></td>
-              <td><button className="link danger" onClick={() => del(a)}>Delete</button></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {!rows.length && <p className="muted">No add-ons yet. Examples: Airport transfer, Local guide, Travel insurance.</p>}
-      <button onClick={add}>+ New add-on</button>
+      {rows.length > 0 && <div className="data-table"><table>
+        <thead><tr><th>Add-on</th><th>Rate</th><th>Charged</th><th>Status</th><th /></tr></thead>
+        <tbody>{rows.map(a => (
+          <tr key={a.id}>
+            <td><input value={a.name} onChange={e => patch(a, { name: e.target.value })} /></td>
+            <td><input type="number" min={0} step="0.01" className="num" value={a.rate} onChange={e => patch(a, { rate: +e.target.value })} /></td>
+            <td><select value={a.unit} onChange={e => patch(a, { unit: e.target.value as Addon['unit'] })}>
+              <option value="fixed">Fixed, per quantity</option><option value="per_person">Per person</option></select></td>
+            <td><label className="row"><input type="checkbox" checked={a.active} onChange={e => patch(a, { active: e.target.checked })} />
+              <span className={'badge ' + (a.active ? 'green' : '')}>{a.active ? 'Active' : 'Hidden'}</span></label></td>
+            <td style={{ textAlign: 'right' }}><button className="link danger icon" title="Delete" onClick={() => del(a)}><Trash2 size={16} /></button></td>
+          </tr>))}
+        </tbody></table></div>}
+      {!rows.length && <div className="empty"><h3>No add-ons yet</h3><p>Examples: Airport transfer, Local guide, Travel insurance.</p></div>}
+      <p><button onClick={add}><Plus size={16} />New add-on</button></p>
     </div>
   )
 }

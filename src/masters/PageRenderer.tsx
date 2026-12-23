@@ -34,7 +34,7 @@ export default function PageRenderer({ trip, page, master, canEdit, onData, addo
   const setDays = (days: Day[]) => onData({ ...data, days })
 
   return (
-    <section className="sheet" style={{ fontFamily: spec.font, ['--accent' as string]: spec.accent }}>
+    <section className="sheet" style={{ fontFamily: spec.font === 'system-ui, sans-serif' ? undefined : spec.font, ['--accent' as string]: spec.accent }}>
       {spec.showHeader && (
         <header className="sheet-head">
           <span className="brand">{agency.logo && <img src={agency.logo} alt="" style={{ height: 28 }} />}{agency.name} · {trip.title}</span>

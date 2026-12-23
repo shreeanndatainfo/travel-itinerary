@@ -116,13 +116,13 @@ create policy "delete own or admin" on public.trips for delete
 
 -- starter master pages
 insert into public.masters (name, spec) values
- ('Tour Summary',       '{"layout":"summary","accent":"#1d4e89","font":"system-ui, sans-serif","showHeader":false,"showFooter":true}'),
- ('Day-wise Itinerary', '{"layout":"itinerary","accent":"#1d4e89","font":"system-ui, sans-serif","showHeader":false,"showFooter":true}'),
- ('Terms & Policies',   '{"layout":"terms","accent":"#1d4e89","font":"system-ui, sans-serif","showHeader":false,"showFooter":true}'),
+ ('Tour Summary',       '{"layout":"summary","accent":"#1d4e89","font":"Inter, system-ui, sans-serif","showHeader":false,"showFooter":true}'),
+ ('Day-wise Itinerary', '{"layout":"itinerary","accent":"#1d4e89","font":"Inter, system-ui, sans-serif","showHeader":false,"showFooter":true}'),
+ ('Terms & Policies',   '{"layout":"terms","accent":"#1d4e89","font":"Inter, system-ui, sans-serif","showHeader":false,"showFooter":true}'),
  ('Cover',        '{"layout":"cover","accent":"#0ea5e9","font":"Georgia, serif","showHeader":true,"showFooter":true}'),
- ('Day Planner',  '{"layout":"planner","accent":"#16a34a","font":"system-ui, sans-serif","showHeader":true,"showFooter":true}'),
- ('Map Focus',    '{"layout":"map","accent":"#9333ea","font":"system-ui, sans-serif","showHeader":true,"showFooter":false}'),
- ('Budget',       '{"layout":"budget","accent":"#ea580c","font":"system-ui, sans-serif","showHeader":true,"showFooter":true}');
+ ('Day Planner',  '{"layout":"planner","accent":"#16a34a","font":"Inter, system-ui, sans-serif","showHeader":true,"showFooter":true}'),
+ ('Map Focus',    '{"layout":"map","accent":"#9333ea","font":"Inter, system-ui, sans-serif","showHeader":true,"showFooter":false}'),
+ ('Budget',       '{"layout":"budget","accent":"#ea580c","font":"Inter, system-ui, sans-serif","showHeader":true,"showFooter":true}');
 
 -- travel agency details (single row), readable by everyone so the login page can show branding
 create table public.agency (
