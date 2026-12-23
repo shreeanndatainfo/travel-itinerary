@@ -73,10 +73,9 @@ export default function PlanEditor() {
   const pickTemplate = (t: CatRow) => {
     if (plan.days.length && !confirm('Add the days of "' + t.name + '" after your current days?\n(Use "Clear all days" first if you want to start over.)')) return
     const byId = (i: string) => cat.find(r => r.id === i)
-    const loc = byId(t.data.destinationId)
     const base = plan.days.length
     const days: PlanDay[] = (t.data.days as TemplateDay[] ?? []).map((d, i) => {
-      const h = byId(d.hotelId), x = byId(d.transportId)
+      const h = byId(d.hotelId), x = byId(d.transportId), loc = byId(d.destinationId ?? t.data.destinationId)
       return {
         id: uid(), number: base + i + 1, title: d.title, description: d.description, selected: true,
         locationId: loc?.id, location: loc?.name,
@@ -88,6 +87,7 @@ export default function PlanEditor() {
     })
     setPlan({ ...plan, templateId: t.id, template: plan.template ? plan.template + ' + ' + t.name : t.name, days: [...plan.days, ...days] }, { title: trip.title || t.name })
   }
+  const tplMatches = (r: CatRow) => sel.some(x => x.id === r.data.destinationId || (r.data.days as TemplateDay[] ?? []).some(d => d.destinationId === x.id))
   const renumber = (days: PlanDay[]) => days.map((d, i) => ({ ...d, number: i + 1 }))
   const dropDay = (to: number) => {
     const g = drag.current; setOver(''); drag.current = null
@@ -164,14 +164,14 @@ export default function PlanEditor() {
               <button className="secondary" onClick={() => setPlan({ ...plan, days: [...plan.days, blankDay(plan.days.length + 1)] })}><Plus size={15} />Add blank day</button></span></div>
           <p className="muted">{plan.days.length ? plural(plan.days.length, 'day') + ' so far. Add more templates to combine locations.' : 'Pick a template to fill in days, or add blank days.'}</p>
           <div className="tpl-grid">
-            {cat.filter(r => r.kind === 'template' && sel.some(x => x.id === r.data.destinationId)).map(t => (
+            {cat.filter(r => r.kind === 'template' && tplMatches(r)).map(t => (
               <button key={t.id} disabled={!canEdit} className="tpl-pick" onClick={() => pickTemplate(t)}>
-                <b>{t.name}</b><span className="badge blue">{plural((t.data.days ?? []).length, 'day')} · {cat.find(r => r.id === t.data.destinationId)?.name}</span>
+                <b>{t.name}</b><span className="badge blue">{plural((t.data.days ?? []).length, 'day')}</span>
                 <small>{t.data.description}</small>
                 <small className="muted">{(t.data.days ?? []).map((d: TemplateDay) => d.title).filter(Boolean).join(' · ')}</small>
               </button>))}
           </div>
-          {!cat.some(r => r.kind === 'template' && sel.some(x => x.id === r.data.destinationId)) && <p className="notice">No active templates for the selected destinations. Add blank days instead.</p>}
+          {!cat.some(r => r.kind === 'template' && tplMatches(r)) && <p className="notice">No active templates for the selected destinations. Add blank days instead.</p>}
         </div>}
       </div>}
 

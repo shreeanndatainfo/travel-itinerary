@@ -1,5 +1,5 @@
 import { supabase } from './supabase'
-import { uid, type CatKind, type CatRow } from './types'
+import { uid, type CatKind, type CatRow, type TemplateDay } from './types'
 
 export interface Field { key: string; label: string; type: 'text' | 'long' | 'number' | 'select' | 'dest'; options?: string[] }
 export interface KindMeta { label: string; plural: string; hint: string; fields: Field[] }
@@ -14,7 +14,7 @@ export const KINDS: Record<CatKind, KindMeta> = {
   attraction: { label: 'Attraction', plural: 'Attractions', hint: 'Sightseeing places and landmarks.',
     fields: [dest, { key: 'duration', label: 'Duration', type: 'text' }, { key: 'description', label: 'Description', type: 'long' }] },
   hotel: { label: 'Hotel', plural: 'Hotels', hint: 'Accommodation options, by destination.',
-    fields: [dest, { key: 'category', label: 'Category', type: 'select', options: ['Budget', '3-Star', '4-Star', '5-Star', 'Houseboat', 'Resort', 'Homestay'] }, { key: 'description', label: 'Description', type: 'long' }] },
+    fields: [dest, { key: 'category', label: 'Category', type: 'select', options: ['Budget', '3-Star', '4-Star', '5-Star', 'Deluxe', 'Houseboat', 'Resort', 'Homestay'] }, { key: 'description', label: 'Description', type: 'long' }] },
   transport: { label: 'Transport', plural: 'Transport', hint: 'Vehicles and transfers.',
     fields: [{ key: 'type', label: 'Type', type: 'select', options: ['Car', 'Van', 'Bus', 'Flight', 'Train', 'Boat', 'Other'] }, { key: 'description', label: 'Description', type: 'long' }] },
   meal: { label: 'Meal', plural: 'Meals', hint: 'Breakfast, lunch and dinner options.',
@@ -119,4 +119,69 @@ export async function loadSampleCatalog(): Promise<string | null> {
     ] })
     return null
   } catch (e) { return (e as Error).message }
+}
+
+// ---- whole-workbook import/export: one sheet per master data kind ----
+export const TEMPLATE_HEADER = ['Template', 'Destination', 'Template description', 'Day', 'Day title', 'Location', 'Day description', 'Activities', 'Hotel', 'Transport', 'Meals', 'Active']
+const SHEET_NAMES: Record<CatKind, string> = { destination: 'Destinations', activity: 'Activities', attraction: 'Attractions', hotel: 'Hotels', transport: 'Transport', meal: 'Meals', template: 'Templates' }
+const IMPORT_ORDER: CatKind[] = ['destination', 'activity', 'attraction', 'hotel', 'transport', 'meal', 'template']
+const split = (s: string) => s.split(/[;\n]/).map(x => x.trim()).filter(Boolean)
+
+export async function importTemplates(rows: Record<string, string>[], all: CatRow[]): Promise<ImportResult> {
+  const res: ImportResult = { added: 0, updated: 0, errors: [] }
+  const find = (kinds: CatKind[], name: string) => all.find(r => kinds.includes(r.kind) && r.name.toLowerCase() === name.toLowerCase())
+  const groups = new Map<string, Record<string, string>[]>()
+  for (const r of rows) { const n = r['template']; if (n) groups.set(n, [...(groups.get(n) ?? []), r]) }
+  for (const [name, list] of groups) {
+    const err = (m: string) => res.errors.push(`Template "${name}": ${m}`)
+    const first = list[0]
+    const dest = find(['destination'], first['destination'] ?? '')
+    if (!dest) { err(`destination "${first['destination'] ?? ''}" does not exist`); continue }
+    const days: TemplateDay[] = []
+    for (const r of [...list].sort((a, b) => (Number(a['day']) || 0) - (Number(b['day']) || 0))) {
+      const loc = r['location'] ? find(['destination'], r['location']) : dest
+      if (!loc) err(`day ${r['day']}: location "${r['location']}" does not exist`)
+      const ids = (k: CatKind[], v: string, what: string) => split(v).flatMap(n => { const x = find(k, n); if (!x) err(`day ${r['day']}: ${what} "${n}" does not exist`); return x ? [x.id] : [] })
+      days.push({
+        id: uid(), destinationId: (loc ?? dest).id, title: r['day title'] ?? '', description: r['day description'] ?? '',
+        activityIds: ids(['activity', 'attraction'], r['activities'] ?? '', 'activity'),
+        hotelId: ids(['hotel'], r['hotel'] ?? '', 'hotel')[0] ?? '',
+        transportId: ids(['transport'], r['transport'] ?? '', 'transport')[0] ?? '',
+        mealIds: ids(['meal'], r['meals'] ?? '', 'meal'),
+      })
+    }
+    const data = { destinationId: dest.id, description: first['template description'] ?? '', days }
+    const active = !/^(n|no|false|0|inactive)/i.test(first['active'] ?? '')
+    const found = all.find(r => r.kind === 'template' && r.name.toLowerCase() === name.toLowerCase())
+    const { error } = found ? await supabase.from('catalog').update({ name, active, data }).eq('id', found.id) : await supabase.from('catalog').insert({ kind: 'template', name, active, data })
+    if (error) err(error.message); else if (found) res.updated++; else res.added++
+  }
+  return res
+}
+
+export async function importWorkbook(sheets: Record<string, Record<string, string>[]>): Promise<{ summary: string; errors: string[] }> {
+  const lines: string[] = [], errors: string[] = []
+  let any = false
+  for (const kind of IMPORT_ORDER) {
+    const rows = sheets[SHEET_NAMES[kind].toLowerCase()] ?? (kind === 'template' ? sheets['itinerary templates'] : undefined)
+    if (!rows?.length) continue
+    any = true
+    const all = await fetchCatalog()
+    const r = kind === 'template' ? await importTemplates(rows, all) : await importRows(kind, rows, all)
+    lines.push(`${SHEET_NAMES[kind]}: ${r.added} added, ${r.updated} updated`)
+    errors.push(...r.errors.map(e => `${SHEET_NAMES[kind]}: ${e}`))
+  }
+  return { summary: any ? lines.join(' · ') : 'No sheets named Destinations, Activities, Attractions, Hotels, Transport, Meals or Templates were found', errors }
+}
+
+export function workbookSheets(all: CatRow[], example: boolean) {
+  const kinds = IMPORT_ORDER.filter(k => k !== 'template')
+  const name = (id?: string) => all.find(x => x.id === id)?.name ?? ''
+  const sheets = kinds.map(k => ({ name: SHEET_NAMES[k], header: sheetHeader(k), rows: example ? [] : all.filter(r => r.kind === k).map(r => sheetRow(k, r, all)) }))
+  const tr: (string | number)[][] = []
+  if (!example) for (const t of all.filter(r => r.kind === 'template'))
+    (t.data.days as TemplateDay[] ?? []).forEach((d, i) => tr.push([t.name, name(t.data.destinationId), t.data.description ?? '', i + 1, d.title, name(d.destinationId ?? t.data.destinationId), d.description,
+      d.activityIds.map(name).join('; '), name(d.hotelId), name(d.transportId), d.mealIds.map(name).join('; '), t.active ? 'Yes' : 'No']))
+  sheets.push({ name: SHEET_NAMES.template, header: TEMPLATE_HEADER, rows: tr })
+  return sheets
 }

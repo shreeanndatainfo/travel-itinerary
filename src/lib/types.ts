@@ -81,7 +81,7 @@ export interface Agency {
 // ---- master data catalog (guided package builder) ----
 export type CatKind = 'destination' | 'template' | 'activity' | 'attraction' | 'hotel' | 'transport' | 'meal'
 export interface CatRow { id: string; kind: CatKind; name: string; active: boolean; data: Record<string, any>; created_at: string }
-export interface TemplateDay { id: string; title: string; description: string; activityIds: string[]; hotelId: string; transportId: string; mealIds: string[] }
+export interface TemplateDay { id: string; destinationId?: string; title: string; description: string; activityIds: string[]; hotelId: string; transportId: string; mealIds: string[] }
 
 // ---- guided package (snapshot, so later master-data edits never change a saved itinerary) ----
 export interface PlanActivity { id: string; name: string; description: string; duration: string; type: 'Activity' | 'Attraction' }

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowDown, ArrowUp, Plus, Search, Sparkles, Trash2, X } from 'lucide-react'
 import { supabase } from '../lib/supabase'
-import { readTable, saveTable } from '../lib/excel'
-import { fetchCatalog, importRows, KINDS, loadSampleCatalog, sheetHeader, sheetRow } from '../lib/catalog'
+import { readTable, readWorkbook, saveTable, saveWorkbook } from '../lib/excel'
+import { fetchCatalog, importRows, importWorkbook, KINDS, loadSampleCatalog, sheetHeader, sheetRow, workbookSheets } from '../lib/catalog'
 import { uid, type CatKind, type CatRow, type TemplateDay } from '../lib/types'
 import ExcelBar from './ExcelBar'
 
@@ -21,6 +21,14 @@ function useCatalog() {
     await supabase.from('catalog').delete().eq('id', r.id); load()
   }
   return { all, load, patch, remove, err, setErr }
+}
+
+export function WorkbookBar({ onDone }: { onDone: () => void }) {
+  return <ExcelBar
+    hint="One workbook for everything. Sheets: Destinations, Activities, Attractions, Hotels, Transport, Meals and Templates (one row per template day). Items are matched by name, so you can re-upload to update."
+    onFile={async f => { const r = await importWorkbook(await readWorkbook(f)); onDone(); return r }}
+    onTemplate={async () => saveWorkbook('master-data-template.xlsx', workbookSheets([], true))}
+    onExport={async () => saveWorkbook('master-data.xlsx', workbookSheets(await fetchCatalog(), false))} />
 }
 
 export default function CatalogAdmin({ kind }: { kind: CatKind }) {
@@ -52,6 +60,7 @@ export default function CatalogAdmin({ kind }: { kind: CatKind }) {
   return (
     <div>
       {err && <p className="error">{err}</p>}
+      {kind === 'destination' && <WorkbookBar onDone={load} />}
       <ExcelBar
         hint={'Columns: ' + sheetHeader(kind).join(', ') + (needsDest ? '. Destination must match an existing destination name.' : '. Existing rows with the same name are updated.')}
         onFile={importFile}
@@ -101,6 +110,7 @@ export function TemplatesAdmin() {
   return (
     <div>
       {err && <p className="error">{err}</p>}
+      <WorkbookBar onDone={load} />
       {!dests.length && <p className="notice">Add a destination under Master data first.</p>}
       <div className="toolbar"><span className="muted">{list.length} template{list.length === 1 ? '' : 's'}</span>
         <button onClick={add} disabled={!dests.length}><Plus size={16} />New template</button></div>
@@ -116,8 +126,7 @@ function TemplateCard({ t, all, open, toggle, patch, remove }: {
 }) {
   const days: TemplateDay[] = t.data.days ?? []
   const destId: string = t.data.destinationId ?? ''
-  const pick = (k: CatKind) => all.filter(r => r.kind === k && r.active && (k === 'transport' || k === 'meal' || r.data.destinationId === destId))
-  const things = [...pick('activity'), ...pick('attraction')]
+  const pick = (k: CatKind, dest = destId) => all.filter(r => r.kind === k && r.active && (k === 'transport' || k === 'meal' || r.data.destinationId === dest))
   const name = (id: string) => all.find(r => r.id === id)?.name ?? '(removed)'
   const setDays = (d: TemplateDay[]) => patch(t, { data: { ...t.data, days: d } })
   const upd = (i: number, p: Partial<TemplateDay>) => setDays(days.map((d, j) => (j === i ? { ...d, ...p } : d)))
@@ -141,6 +150,8 @@ function TemplateCard({ t, all, open, toggle, patch, remove }: {
             <div className="tpl-day-head">
               <span className="day-no">Day {i + 1}</span>
               <input value={d.title} placeholder="Day title" onChange={e => upd(i, { title: e.target.value })} style={{ flex: 1 }} />
+              <select value={d.destinationId ?? destId} title="Location of this day" onChange={e => upd(i, { destinationId: e.target.value, activityIds: [], hotelId: '' })}>
+                {all.filter(r => r.kind === 'destination').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
               <button className="link icon" disabled={i === 0} onClick={() => move(i, -1)}><ArrowUp size={15} /></button>
               <button className="link icon" disabled={i === days.length - 1} onClick={() => move(i, 1)}><ArrowDown size={15} /></button>
               <button className="link danger icon" onClick={() => setDays(days.filter((_, j) => j !== i))}><Trash2 size={15} /></button>
@@ -150,10 +161,10 @@ function TemplateCard({ t, all, open, toggle, patch, remove }: {
               {d.activityIds.map(id => <span className="chip" key={id}>{name(id)}<button className="link icon" onClick={() => upd(i, { activityIds: d.activityIds.filter(x => x !== id) })}><X size={12} /></button></span>)}
               <select value="" onChange={e => e.target.value && upd(i, { activityIds: [...d.activityIds, e.target.value] })}>
                 <option value="">+ Add activity or attraction</option>
-                {things.filter(x => !d.activityIds.includes(x.id)).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+                {[...pick('activity', d.destinationId ?? destId), ...pick('attraction', d.destinationId ?? destId)].filter(x => !d.activityIds.includes(x.id)).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
             </div>
             <div className="row">
-              <label className="field">Hotel<select value={d.hotelId} onChange={e => upd(i, { hotelId: e.target.value })}><option value="">None</option>{pick('hotel').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
+              <label className="field">Hotel<select value={d.hotelId} onChange={e => upd(i, { hotelId: e.target.value })}><option value="">None</option>{pick('hotel', d.destinationId ?? destId).map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
               <label className="field">Transport<select value={d.transportId} onChange={e => upd(i, { transportId: e.target.value })}><option value="">None</option>{pick('transport').map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
               <div className="field">Meals<span className="row">{pick('meal').map(m => <label key={m.id} className="row" style={{ textTransform: 'none', fontWeight: 500 }}>
                 <input type="checkbox" checked={d.mealIds.includes(m.id)} onChange={e => upd(i, { mealIds: e.target.checked ? [...d.mealIds, m.id] : d.mealIds.filter(x => x !== m.id) })} />{m.name}</label>)}</span></div>
