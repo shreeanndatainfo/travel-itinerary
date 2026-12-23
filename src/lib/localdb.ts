@@ -147,7 +147,7 @@ export const localClient = {
     signUp: async ({ email, password, options }: { email: string; password: string; options?: { data?: Row } }) => {
       const db = load()
       const e = email.trim().toLowerCase()
-      if (db.users.some(x => x.email === e)) return { error: { message: 'An account with this email already exists' } }
+      if (db.users.length > 0) return { error: { message: 'Sign-ups are closed. Ask your administrator for an account.' } }
       const id = uuid()
       const first = db.profiles.length === 0
       db.users.push({ id, email: e, hash: await hash(password) })
@@ -157,5 +157,18 @@ export const localClient = {
       return { error: null }
     },
     signOut: async () => { setSession(null) },
+  },
+  hasUsers: () => load().users.length > 0,
+  // admin-only: create an account without switching the current session
+  adminCreateUser: async ({ email, password, name, role }: { email: string; password: string; name: string; role: string }) => {
+    const db = load()
+    if (!isAdmin(db)) return { message: 'Only admins can add members' }
+    const e = email.trim().toLowerCase()
+    if (db.users.some(x => x.email === e)) return { message: 'An account with this email already exists' }
+    const id = uuid()
+    db.users.push({ id, email: e, hash: await hash(password) })
+    db.profiles.push({ id, email: e, full_name: name, role, active: true, created_at: new Date().toISOString() })
+    save(db)
+    return null
   },
 }

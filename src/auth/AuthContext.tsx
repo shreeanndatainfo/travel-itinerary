@@ -1,12 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { supabase } from '../lib/supabase'
+import { configured, supabase } from '../lib/supabase'
+import { localClient } from '../lib/localdb'
 import type { Profile } from '../lib/types'
 
 interface Ctx {
   session: Session | null
   profile: Profile | null
   loading: boolean
+  /** local demo mode only, before any account exists: show the create-admin screen */
+  needsSetup: boolean
   signIn: (email: string, password: string) => Promise<string | null>
   signUp: (email: string, password: string, name: string) => Promise<string | null>
   signOut: () => Promise<void>
@@ -42,6 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const value: Ctx = {
     session, profile, loading,
+    needsSetup: !configured && !localClient.hasUsers(),
     signIn: async (email, password) => {
       const { error } = await supabase.auth.signInWithPassword({ email, password })
       return error?.message ?? null

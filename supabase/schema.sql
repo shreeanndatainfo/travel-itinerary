@@ -40,18 +40,33 @@ language sql security definer set search_path = public stable as $$
   select exists (select 1 from profiles where id = auth.uid() and active);
 $$;
 
--- new signup -> profile. The very first user becomes an active admin;
--- everyone after is an inactive member until an admin approves them.
+-- CLOSED REGISTRATION. The first auth user (create it in Dashboard > Authentication > Users > Add user)
+-- becomes the admin. After that, a signup is only accepted if an admin pre-registered the email in
+-- public.invites; anything else is rejected, so strangers cannot create accounts via the API.
+create table public.invites (
+  email text primary key, full_name text default '',
+  role text not null default 'member' check (role in ('admin','member'))
+);
+alter table public.invites enable row level security;
+create policy "admin manages invites" on public.invites for all using (public.is_admin()) with check (public.is_admin());
+
 create or replace function public.handle_new_user() returns trigger
-language plpgsql security definer set search_path = public as $$
-declare first_user boolean;
+language plpgsql security definer set search_path = public as $
+declare first_user boolean; inv public.invites;
 begin
   select not exists (select 1 from profiles) into first_user;
-  insert into profiles (id, email, full_name, role, active)
-  values (new.id, new.email, coalesce(new.raw_user_meta_data->>'full_name',''),
-          case when first_user then 'admin' else 'member' end, first_user);
+  if first_user then
+    insert into profiles (id, email, full_name, role, active)
+    values (new.id, new.email, coalesce(new.raw_user_meta_data->>'full_name',''), 'admin', true);
+  else
+    select * into inv from invites where lower(email) = lower(new.email);
+    if not found then raise exception 'Sign-ups are closed. Ask your administrator for an account.'; end if;
+    insert into profiles (id, email, full_name, role, active)
+    values (new.id, new.email, coalesce(nullif(inv.full_name,''), new.raw_user_meta_data->>'full_name', ''), inv.role, true);
+    delete from invites where email = inv.email;
+  end if;
   return new;
-end $$;
+end $;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
 

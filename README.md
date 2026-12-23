@@ -2,17 +2,20 @@
 
 React + Vite static app, with free Supabase for login, roles and data. Maps are Leaflet + OpenStreetMap.
 
-## Quick start (no setup)
-`npm install && npm run dev`, open the URL, and sign up. With no `.env`, the app runs in **local demo mode**: logins, roles and trips are stored in this browser only (same rules as the real backend). The first account is the Admin. Not suitable for a real team, since nothing is shared between devices.
+## Access model: closed, admin-managed
+There is **no public sign-up**. One admin account exists, and the admin adds everyone else in Admin -> Team members -> Add member (name, email, password, role). Share the password with them yourself; they can sign in immediately.
 
-## Real team setup (Supabase) (all free, no card)
-1. Create a project at https://supabase.com (free plan).
-2. SQL Editor -> paste and run `supabase/schema.sql`.
-3. Authentication -> Providers -> Email. For quick testing, turn off "Confirm email".
-4. Project Settings -> API: copy the Project URL and the `anon public` key into `.env` (see `.env.example`).
-5. `npm install` then `npm run dev`.
-6. **Sign up first: the first account becomes the Admin.** Later sign-ups are Team Members and stay
-   inactive until an Admin approves them in Admin -> Team members.
+## Quick start (no setup)
+`npm install && npm run dev`. With no `.env` the app runs in **local demo mode** (data in this browser only): the first screen asks you to create the administrator account, then sign-ups close.
+
+## Real team setup (Supabase, free)
+1. Create a project at https://supabase.com. SQL Editor -> run `supabase/schema.sql`.
+2. Authentication -> Providers -> Email: turn **off** "Confirm email".
+3. Authentication -> Users -> **Add user** -> create the admin (email + password, tick auto-confirm). The first user becomes the admin; afterwards the database rejects any sign-up that the admin did not pre-register.
+4. Project Settings -> API: put the URL and anon key in `.env` (local) or GitHub repo Variables `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` (hosted), then redeploy.
+5. Sign in as the admin and add your team.
+
+Limitation: the free, key-less setup cannot reset another user's password; remove and re-add the member instead.
 
 ## Roles
 - **Admin**: approve/remove users, change roles, create/edit/delete master pages, edit any trip.

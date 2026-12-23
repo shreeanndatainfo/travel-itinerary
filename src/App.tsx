@@ -15,8 +15,8 @@ function Shell() {
   if (!profile.active) {
     return (
       <div className="center card">
-        <h2>Waiting for approval</h2>
-        <p>Your account ({profile.email}) must be approved by an admin before you can use the app.</p>
+        <h2>Account disabled</h2>
+        <p>Your account ({profile.email}) has been deactivated. Contact your administrator.</p>
         <button onClick={signOut}>Sign out</button>
       </div>
     )

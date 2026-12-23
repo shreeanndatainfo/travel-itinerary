@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../auth/AuthContext'
 import AgencySettings from './AgencySettings'
+import { createMember } from '../lib/members'
 import type { Master, MasterSpec, Profile } from '../lib/types'
 
 export default function Admin() {
@@ -9,6 +10,8 @@ export default function Admin() {
   const [users, setUsers] = useState<Profile[]>([])
   const [masters, setMasters] = useState<Master[]>([])
   const [err, setErr] = useState('')
+  const [nm, setNm] = useState({ name: '', email: '', password: '', role: 'member' as Profile['role'] })
+  const [note, setNote] = useState('')
 
   const load = async () => {
     const [u, m] = await Promise.all([
@@ -20,6 +23,12 @@ export default function Admin() {
   }
   useEffect(() => { load() }, [])
 
+  const addMember = async (e: React.FormEvent) => {
+    e.preventDefault(); setErr(''); setNote('')
+    const m = await createMember(nm.email, nm.password, nm.name, nm.role)
+    if (m) setErr(m)
+    else { setNote('Created ' + nm.email + '. Share the password with them securely.'); setNm({ ...nm, name: '', email: '', password: '' }); load() }
+  }
   const patchUser = async (id: string, p: Partial<Profile>) => {
     const { error } = await supabase.from('profiles').update(p).eq('id', id)
     if (error) setErr(error.message); else load()
@@ -52,8 +61,16 @@ export default function Admin() {
       <AgencySettings />
 
       <h2>Team members</h2>
+      <form className="row card" onSubmit={addMember}>
+        <input placeholder="Full name" value={nm.name} onChange={e => setNm({ ...nm, name: e.target.value })} required />
+        <input type="email" placeholder="Email" value={nm.email} onChange={e => setNm({ ...nm, email: e.target.value })} required />
+        <input type="text" placeholder="Password (min 6)" minLength={6} value={nm.password} onChange={e => setNm({ ...nm, password: e.target.value })} required />
+        <select value={nm.role} onChange={e => setNm({ ...nm, role: e.target.value as Profile['role'] })}><option value="member">Team member</option><option value="admin">Admin</option></select>
+        <button>Add member</button>
+        {note && <span className="ok">{note}</span>}
+      </form>
       <table>
-        <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Approved</th><th /></tr></thead>
+        <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Active</th><th /></tr></thead>
         <tbody>
           {users.map(u => (
             <tr key={u.id}>
